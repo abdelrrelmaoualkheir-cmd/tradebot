@@ -1,0 +1,557 @@
+
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer les outils Android
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+
+      - name: Ecrire le manifeste et les ressources
+        run: |
+          mkdir -p res/layout res/drawable res/xml res/values src/com/tradebot/widget
+
+          cat > AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.tradebot.widget">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <application
+                  android:label="@string/app_name"
+                  android:icon="@drawable/icon"
+                  android:allowBackup="false"
+                  android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <activity android:name=".MainActivity" android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+                  <receiver android:name=".TradeWidget" android:exported="true"
+                      android:label="@string/app_name">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                      </intent-filter>
+                      <meta-data
+                          android:name="android.appwidget.provider"
+                          android:resource="@xml/widget_info" />
+                  </receiver>
+              </application>
+          </manifest>
+          EOF
+
+          cat > res/values/strings.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <string name="app_name">TRADE</string>
+              <string name="description">Climat du marché, S&amp;P 500, VIX et meilleures notes</string>
+          </resources>
+          EOF
+
+          cat > res/values/styles.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="Label">
+                  <item name="android:textColor">#8A8A8A</item>
+                  <item name="android:textSize">10sp</item>
+                  <item name="android:fontFamily">monospace</item>
+                  <item name="android:maxLines">1</item>
+              </style>
+              <style name="Valeur">
+                  <item name="android:textColor">#FFFFFF</item>
+                  <item name="android:textSize">16sp</item>
+                  <item name="android:textStyle">bold</item>
+                  <item name="android:fontFamily">monospace</item>
+                  <item name="android:maxLines">1</item>
+              </style>
+              <style name="Ligne">
+                  <item name="android:textSize">12sp</item>
+                  <item name="android:fontFamily">monospace</item>
+                  <item name="android:maxLines">1</item>
+                  <item name="android:ellipsize">end</item>
+              </style>
+          </resources>
+          EOF
+
+          cat > res/xml/widget_info.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+              android:minWidth="250dp"
+              android:minHeight="180dp"
+              android:minResizeWidth="200dp"
+              android:minResizeHeight="110dp"
+              android:targetCellWidth="4"
+              android:targetCellHeight="3"
+              android:updatePeriodMillis="1800000"
+              android:initialLayout="@layout/widget"
+              android:previewLayout="@layout/widget"
+              android:description="@string/description"
+              android:resizeMode="horizontal|vertical"
+              android:widgetCategory="home_screen" />
+          EOF
+
+          cat > res/drawable/fond.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#F2080808" />
+              <stroke android:width="1dp" android:color="#5A3A0C" />
+              <corners android:radius="18dp" />
+          </shape>
+          EOF
+
+          cat > res/drawable/badge.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#FF9F1C" />
+              <corners android:radius="5dp" />
+          </shape>
+          EOF
+
+          cat > res/drawable/icon.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <path android:fillColor="#0A0A0A" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FF9F1C" android:pathData="M30,58h10v20h-10z" />
+              <path android:fillColor="#FF9F1C" android:pathData="M49,44h10v34h-10z" />
+              <path android:fillColor="#FF9F1C" android:pathData="M68,30h10v48h-10z" />
+          </vector>
+          EOF
+
+          # Le widget : en-tete, chiffres du marche, 5 lignes, portefeuille
+          {
+          cat <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:id="@+id/racine"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:background="@drawable/fond"
+              android:paddingLeft="14dp" android:paddingRight="14dp"
+              android:paddingTop="8dp" android:paddingBottom="8dp">
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center_vertical"
+                  android:orientation="horizontal">
+                  <TextView
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:background="@drawable/badge"
+                      android:paddingLeft="7dp" android:paddingRight="7dp"
+                      android:paddingTop="1dp" android:paddingBottom="1dp"
+                      android:text="TRADE"
+                      android:textColor="#000000"
+                      android:textSize="11sp"
+                      android:textStyle="bold"
+                      android:fontFamily="monospace" />
+                  <TextView
+                      android:id="@+id/date"
+                      style="@style/Label"
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:paddingLeft="8dp"
+                      android:text="Chargement..." />
+                  <TextView
+                      android:id="@+id/rafraichir"
+                      android:layout_width="36dp"
+                      android:layout_height="28dp"
+                      android:gravity="center"
+                      android:contentDescription="Actualiser"
+                      android:text="↻"
+                      android:textColor="#FF9F1C"
+                      android:textSize="18sp" />
+              </LinearLayout>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:paddingBottom="5dp"
+                  android:orientation="horizontal">
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:orientation="vertical">
+                      <TextView style="@style/Label"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="CLIMAT" />
+                      <TextView android:id="@+id/climat" style="@style/Valeur"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="-" />
+                  </LinearLayout>
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:orientation="vertical">
+                      <TextView style="@style/Label"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="S&amp;P 500" />
+                      <TextView android:id="@+id/sp" style="@style/Valeur"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="-" />
+                  </LinearLayout>
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="0.7"
+                      android:orientation="vertical">
+                      <TextView style="@style/Label"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="VIX" />
+                      <TextView android:id="@+id/vix" style="@style/Valeur"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="-" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <TextView
+                  android:layout_width="match_parent"
+                  android:layout_height="1dp"
+                  android:background="#2A2A2A" />
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:gravity="center_vertical"
+                  android:orientation="vertical">
+          EOF
+          for i in 1 2 3 4 5; do
+          cat <<EOF
+                  <LinearLayout
+                      android:id="@+id/ligne$i"
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:paddingTop="2dp" android:paddingBottom="2dp"
+                      android:visibility="gone"
+                      android:orientation="horizontal">
+                      <TextView android:id="@+id/titre$i" style="@style/Ligne"
+                          android:layout_width="54dp"
+                          android:layout_height="wrap_content"
+                          android:textColor="#FF9F1C"
+                          android:textStyle="bold" />
+                      <TextView android:id="@+id/nom$i" style="@style/Ligne"
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:textColor="#B5B5B5" />
+                      <TextView android:id="@+id/note$i" style="@style/Ligne"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:paddingLeft="8dp"
+                          android:textColor="#FFFFFF"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+          EOF
+          done
+          cat <<'EOF'
+              </LinearLayout>
+
+              <TextView
+                  android:id="@+id/portefeuille"
+                  style="@style/Label"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:text="Portefeuille fictif : -" />
+          </LinearLayout>
+          EOF
+          } > res/layout/widget.xml
+
+      - name: Ecrire le code de l'appli
+        run: |
+          cat > src/com/tradebot/widget/TradeWidget.java <<'EOF'
+          package com.tradebot.widget;
+
+          import android.app.PendingIntent;
+          import android.appwidget.AppWidgetManager;
+          import android.appwidget.AppWidgetProvider;
+          import android.content.BroadcastReceiver;
+          import android.content.ComponentName;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.view.View;
+          import android.widget.RemoteViews;
+
+          import org.json.JSONArray;
+
+          import java.io.ByteArrayOutputStream;
+          import java.io.InputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.util.Locale;
+          import java.util.regex.Matcher;
+          import java.util.regex.Pattern;
+
+          public class TradeWidget extends AppWidgetProvider {
+              static final String SITE = "https://abdelrrelmaoualkheir-cmd.github.io/tradebot/";
+              static final String ACTUALISER = "com.tradebot.widget.ACTUALISER";
+
+              static final int[] LIGNES = {R.id.ligne1, R.id.ligne2, R.id.ligne3, R.id.ligne4, R.id.ligne5};
+              static final int[] TITRES = {R.id.titre1, R.id.titre2, R.id.titre3, R.id.titre4, R.id.titre5};
+              static final int[] NOMS = {R.id.nom1, R.id.nom2, R.id.nom3, R.id.nom4, R.id.nom5};
+              static final int[] NOTES = {R.id.note1, R.id.note2, R.id.note3, R.id.note4, R.id.note5};
+
+              static final int VERT = Color.parseColor("#3DDC84");
+              static final int ORANGE = Color.parseColor("#FF9F1C");
+              static final int ROUGE = Color.parseColor("#FF5252");
+
+              @Override
+              public void onReceive(Context c, Intent i) {
+                  if (ACTUALISER.equals(i.getAction())) {
+                      charger(c);
+                  } else {
+                      super.onReceive(c, i);
+                  }
+              }
+
+              @Override
+              public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
+                  charger(c);
+              }
+
+              @Override
+              public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle options) {
+                  afficher(c, false);
+              }
+
+              private void charger(Context contexte) {
+                  final Context c = contexte.getApplicationContext();
+                  afficher(c, false);
+                  final BroadcastReceiver.PendingResult attente = goAsync();
+                  new Thread(() -> {
+                      boolean echec = false;
+                      try {
+                          enregistrer(c, telecharger(SITE + "messages.json?t=" + System.currentTimeMillis()));
+                      } catch (Exception e) {
+                          echec = true;
+                      }
+                      try {
+                          afficher(c, echec);
+                      } finally {
+                          if (attente != null) attente.finish();
+                      }
+                  }).start();
+              }
+
+              private static String telecharger(String adresse) throws Exception {
+                  HttpURLConnection h = (HttpURLConnection) new URL(adresse).openConnection();
+                  h.setConnectTimeout(4000);
+                  h.setReadTimeout(4000);
+                  h.setUseCaches(false);
+                  try {
+                      if (h.getResponseCode() != 200) throw new Exception("HTTP " + h.getResponseCode());
+                      InputStream entree = h.getInputStream();
+                      ByteArrayOutputStream sortie = new ByteArrayOutputStream();
+                      byte[] bloc = new byte[8192];
+                      int n;
+                      while ((n = entree.read(bloc)) > 0) sortie.write(bloc, 0, n);
+                      return sortie.toString("UTF-8");
+                  } finally {
+                      h.disconnect();
+                  }
+              }
+
+              /** Garde en memoire le dernier point du jour et le dernier scan. */
+              private static void enregistrer(Context c, String json) throws Exception {
+                  JSONArray liste = new JSONArray(json);
+                  String point = "";
+                  String scan = "";
+                  for (int i = liste.length() - 1; i >= 0; i--) {
+                      String m = liste.getJSONObject(i).optString("m")
+                              .replace('\u00a0', ' ').replace('\u202f', ' ');
+                      if (point.isEmpty() && m.contains("POINT DU")) point = m;
+                      if (scan.isEmpty() && m.contains("SCAN DE LA SEMAINE")) scan = m;
+                      if (!point.isEmpty() && !scan.isEmpty()) break;
+                  }
+                  c.getSharedPreferences("widget", Context.MODE_PRIVATE).edit()
+                          .putString("point", point).putString("scan", scan)
+                          .putBoolean("charge", true).commit();
+              }
+
+              private static String extraire(String texte, String motif) {
+                  Matcher m = Pattern.compile(motif).matcher(texte);
+                  return m.find() ? m.group(1).trim() : "-";
+              }
+
+              static void afficher(Context c, boolean echec) {
+                  AppWidgetManager gestion = AppWidgetManager.getInstance(c);
+                  int[] ids = gestion.getAppWidgetIds(new ComponentName(c, TradeWidget.class));
+                  for (int id : ids) {
+                      int hauteur = gestion.getAppWidgetOptions(id)
+                              .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 180);
+                      gestion.updateAppWidget(id, construire(c, hauteur, echec));
+                  }
+              }
+
+              private static RemoteViews construire(Context c, int hauteur, boolean echec) {
+                  android.content.SharedPreferences p =
+                          c.getSharedPreferences("widget", Context.MODE_PRIVATE);
+                  String point = p.getString("point", "");
+                  String scan = p.getString("scan", "");
+                  boolean charge = p.getBoolean("charge", false);
+                  RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget);
+
+                  String date = extraire(point, "POINT DU (\\S+)");
+                  String etat;
+                  if (echec) etat = "hors ligne";
+                  else if (!charge) etat = "Chargement...";
+                  else if (point.isEmpty()) etat = "lance le mode jour";
+                  else etat = "";
+                  if (!point.isEmpty()) etat = "relevé du " + date + (etat.isEmpty() ? "" : " · " + etat);
+                  v.setTextViewText(R.id.date, etat);
+
+                  String climat = extraire(point, "climat ([^\\n]+)");
+                  v.setTextViewText(R.id.climat, climat);
+                  String bas = climat.toLowerCase(Locale.ROOT);
+                  v.setTextColor(R.id.climat, bas.startsWith("calme") ? VERT
+                          : bas.startsWith("stress") ? ROUGE
+                          : bas.equals("-") ? Color.WHITE : ORANGE);
+
+                  String sp = extraire(point, "S&P 500 ([+-]?[\\d.,]+ ?%)");
+                  v.setTextViewText(R.id.sp, sp);
+                  v.setTextColor(R.id.sp, sp.equals("-") ? Color.WHITE
+                          : sp.startsWith("-") ? ROUGE : VERT);
+                  v.setTextViewText(R.id.vix, extraire(point, "VIX ([\\d.,]*\\d)"));
+
+                  String source = point.contains("Portefeuille fictif") ? point : scan;
+                  v.setTextViewText(R.id.portefeuille,
+                          "Portefeuille fictif : " + extraire(source, "Portefeuille fictif : ([\\d., ]+\\$)"));
+
+                  int max = hauteur >= 215 ? 5 : hauteur >= 165 ? 3 : hauteur >= 140 ? 1 : 0;
+                  Matcher m = Pattern.compile("(?m)^\\s*\\d+\\. (\\S+) (\\d+)/100, (.+)$").matcher(scan);
+                  for (int i = 0; i < LIGNES.length; i++) {
+                      if (i < max && m.find()) {
+                          v.setViewVisibility(LIGNES[i], View.VISIBLE);
+                          v.setTextViewText(TITRES[i], m.group(1));
+                          v.setTextViewText(NOTES[i], m.group(2));
+                          v.setTextViewText(NOMS[i], m.group(3).trim());
+                      } else {
+                          v.setViewVisibility(LIGNES[i], View.GONE);
+                      }
+                  }
+
+                  int options = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+                  Intent ouvrir = new Intent(Intent.ACTION_VIEW, Uri.parse(SITE + "terminal.html"));
+                  v.setOnClickPendingIntent(R.id.racine, PendingIntent.getActivity(c, 1, ouvrir, options));
+                  Intent maj = new Intent(c, TradeWidget.class).setAction(ACTUALISER);
+                  v.setOnClickPendingIntent(R.id.rafraichir, PendingIntent.getBroadcast(c, 2, maj, options));
+                  return v;
+              }
+          }
+          EOF
+
+          cat > src/com/tradebot/widget/MainActivity.java <<'EOF'
+          package com.tradebot.widget;
+
+          import android.app.Activity;
+          import android.appwidget.AppWidgetManager;
+          import android.content.ComponentName;
+          import android.content.Intent;
+          import android.graphics.Color;
+          import android.net.Uri;
+          import android.os.Bundle;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle etat) {
+                  super.onCreate(etat);
+                  LinearLayout page = new LinearLayout(this);
+                  page.setOrientation(LinearLayout.VERTICAL);
+                  page.setGravity(Gravity.CENTER);
+                  page.setBackgroundColor(Color.BLACK);
+                  page.setPadding(60, 60, 60, 60);
+
+                  TextView titre = new TextView(this);
+                  titre.setText("TRADE");
+                  titre.setTextColor(Color.parseColor("#FF9F1C"));
+                  titre.setTextSize(36);
+                  titre.setGravity(Gravity.CENTER);
+                  titre.setPadding(0, 0, 0, 60);
+                  page.addView(titre);
+
+                  Button ajouter = new Button(this);
+                  ajouter.setText("Ajouter le widget");
+                  ajouter.setOnClickListener(b -> {
+                      AppWidgetManager m = getSystemService(AppWidgetManager.class);
+                      boolean ok = m.isRequestPinAppWidgetSupported()
+                              && m.requestPinAppWidget(new ComponentName(this, TradeWidget.class), null, null);
+                      if (!ok) {
+                          Toast.makeText(this, "Appuie longuement sur l'écran d'accueil, puis Widgets > TRADE",
+                                  Toast.LENGTH_LONG).show();
+                      }
+                  });
+                  page.addView(ajouter);
+
+                  Button ouvrir = new Button(this);
+                  ouvrir.setText("Ouvrir le terminal");
+                  ouvrir.setOnClickListener(b -> startActivity(
+                          new Intent(Intent.ACTION_VIEW, Uri.parse(TradeWidget.SITE + "terminal.html"))));
+                  page.addView(ouvrir);
+
+                  setContentView(page);
+              }
+          }
+          EOF
+
+      - name: Fabriquer l'APK
+        run: |
+          OUTILS="$ANDROID_HOME/build-tools/35.0.0"
+          JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          mkdir -p gen classes dex
+          "$OUTILS/aapt2" compile --dir res -o res.zip
+          "$OUTILS/aapt2" link -o base.apk -I "$JAR" --manifest AndroidManifest.xml \
+            --java gen --min-sdk-version 26 --target-sdk-version 35 \
+            --version-code "$GITHUB_RUN_NUMBER" --version-name "1.$GITHUB_RUN_NUMBER" res.zip
+          javac -encoding UTF-8 --release 8 -classpath "$JAR" -d classes \
+            $(find src gen -name '*.java')
+          "$OUTILS/d8" --release --min-api 26 --lib "$JAR" --output dex \
+            $(find classes -name '*.class')
+          zip -j base.apk dex/classes.dex
+          "$OUTILS/zipalign" -f -p 4 base.apk aligne.apk
+          PASSE="$(openssl rand -hex 16)"
+          keytool -genkeypair -keystore cle.jks -storepass "$PASSE" -keypass "$PASSE" \
+            -alias trade -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Trade"
+          "$OUTILS/apksigner" sign --ks cle.jks --ks-pass "pass:$PASSE" \
+            --out trade-widget.apk aligne.apk
+          "$OUTILS/apksigner" verify trade-widget.apk
+
+      - name: Publier l'APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release delete widget --yes --cleanup-tag || true
+          gh release create widget trade-widget.apk --title "Widget Android" --notes "Appli TRADE avec son widget"
