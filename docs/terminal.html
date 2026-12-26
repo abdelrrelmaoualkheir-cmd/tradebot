@@ -7,432 +7,298 @@
 <title>TRADE Terminal</title>
 <style>
 * { box-sizing: border-box; }
-html, body { margin: 0; background: #000; color: #ddd; }
-body { font: 13px/1.45 Consolas, "Roboto Mono", Menlo, monospace; padding-bottom: 30px; }
-button, input { font: inherit; }
+html, body { margin: 0; height: 100%; background: #000; color: #ddd; font: 13px Consolas, Menlo, monospace; }
+body { display: flex; flex-direction: column; min-height: 100vh; }
 a { color: #ffa028; }
-#haut { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid #333; align-items: center; }
-#logo, #go { background: #ffa028; color: #000; font-weight: bold; border: 0; padding: 7px 12px; cursor: pointer; }
-#cmd { flex: 1; min-width: 0; background: #1a1000; color: #ffa028; border: 1px solid #a86400; padding: 6px 10px; text-transform: uppercase; }
-#cmd::placeholder { color: #a87838; }
-#cmd:focus, button:focus-visible { outline: 2px solid #ffd08a; outline-offset: 1px; }
-#heures { color: #aaa; white-space: nowrap; }
-#onglets { display: flex; overflow-x: auto; background: #0c0c0c; border-bottom: 1px solid #333; }
-#onglets button { background: none; border: 0; border-right: 1px solid #262626; color: #bbb; padding: 9px 14px; cursor: pointer; white-space: nowrap; }
-#onglets button:hover { color: #fff; background: #1c1c1c; }
-#onglets button.actif { background: #ffa028; color: #000; font-weight: bold; }
-.vue { display: none; padding: 8px; }
-.vue.visible { display: block; }
-.grille { display: grid; grid-template-columns: minmax(300px, 1fr) 2fr; gap: 8px; }
-.bloc { border: 1px solid #2c2c2c; background: #070707; min-width: 0; }
-.bloc h2 { margin: 0; padding: 6px 10px; font-size: 13px; color: #ffa028; background: #161616; border-bottom: 1px solid #2c2c2c; }
-.corps { padding: 10px; }
-.chiffres { display: flex; flex-wrap: wrap; gap: 8px 28px; margin-bottom: 8px; padding: 10px; border: 1px solid #2c2c2c; background: #070707; }
-.chiffres div { color: #999; }
-.chiffres strong { display: block; font-size: 20px; color: #fff; }
-table { width: 100%; border-collapse: collapse; }
-td, th { padding: 7px 10px; text-align: left; border-bottom: 1px solid #1e1e1e; }
-th { color: #999; font-weight: normal; }
-td:last-child, th:last-child { text-align: right; }
-tr.lien { cursor: pointer; }
-tr.lien:hover { background: #241700; }
-.tick { background: none; border: 0; padding: 0; color: #ffa028; font-weight: bold; cursor: pointer; }
-.widget { width: 100%; height: calc(100vh - 170px); min-height: 440px; }
-.widget.petit { height: 500px; min-height: 0; }
-.secours { padding: 6px 10px; color: #999; border-top: 1px solid #1e1e1e; }
-.msg { border-bottom: 1px solid #222; padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.msg time { color: #ffa028; display: block; }
-#bas { position: fixed; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; gap: 12px; background: #161616; border-top: 1px solid #333; padding: 4px 10px; color: #aaa; font-size: 12px; }
-#etat.ok { color: #45d483; }
-#etat.ko { color: #ff6b6b; }
+.onglet { position: absolute; opacity: 0; pointer-events: none; }
+.haut { display: flex; gap: 6px; padding: 6px; align-items: center; }
+.logo { background: #ffa028; color: #000; font-weight: bold; padding: 8px 12px; }
+.haut form { flex: 1; display: flex; min-width: 0; }
+.haut input[type=text] { flex: 1; min-width: 0; background: #1a1000; border: 1px solid #a8691a; color: #ffa028; font: inherit; padding: 8px; text-transform: uppercase; }
+.haut button { background: #ffa028; border: 0; color: #000; font: inherit; font-weight: bold; padding: 8px 16px; cursor: pointer; }
+.heure { color: #aaa; white-space: nowrap; }
+nav { display: flex; overflow-x: auto; background: #0c0c0c; border-top: 1px solid #333; border-bottom: 1px solid #333; }
+nav label { padding: 10px 16px; border-right: 1px solid #262626; cursor: pointer; }
+nav label:hover { background: #2a1b05; }
+main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.page { display: none; flex: 1; padding: 6px; flex-direction: column; gap: 6px; min-height: 0; }
+#o-home:checked ~ main #p-home,
+#o-map:checked ~ main #p-map,
+#o-news:checked ~ main #p-news,
+#o-eco:checked ~ main #p-eco,
+#o-port:checked ~ main #p-port,
+#o-msg:checked ~ main #p-msg,
+#o-help:checked ~ main #p-help { display: flex; }
+#o-home:checked ~ nav label[for=o-home],
+#o-map:checked ~ nav label[for=o-map],
+#o-news:checked ~ nav label[for=o-news],
+#o-eco:checked ~ nav label[for=o-eco],
+#o-port:checked ~ nav label[for=o-port],
+#o-msg:checked ~ nav label[for=o-msg],
+#o-help:checked ~ nav label[for=o-help] { background: #ffa028; color: #000; font-weight: bold; }
+.chiffres { display: flex; flex-wrap: wrap; gap: 10px 32px; border: 1px solid #333; background: #080808; padding: 10px; }
+.chiffres span { display: block; color: #999; font-size: 12px; }
+.chiffres b { font-size: 18px; color: #fff; }
+.colonnes { flex: 1; display: grid; grid-template-columns: minmax(300px, 1fr) 2.4fr; gap: 6px; }
+.bloc { border: 1px solid #333; background: #080808; display: flex; flex-direction: column; min-height: 0; }
+.bloc h2 { margin: 0; padding: 8px; font-size: 13px; color: #ffa028; background: #171717; border-bottom: 1px solid #333; }
+.bloc iframe { flex: 1; width: 100%; min-height: 560px; border: 0; background: #080808; }
+.pied { margin: 0; padding: 8px; color: #999; border-top: 1px solid #262626; }
+.ligne { display: grid; grid-template-columns: 60px 1fr 40px; gap: 8px; padding: 11px 8px; border-bottom: 1px solid #1d1d1d; color: #ddd; text-decoration: none; }
+.ligne:hover, .ligne:focus { background: #2a1b05; }
+.ligne b { color: #ffa028; }
+.ligne i { font-style: normal; text-align: right; color: #4ade80; }
+.texte { padding: 12px; line-height: 1.6; max-width: 850px; }
+.message { white-space: pre-wrap; padding: 12px; border-bottom: 1px solid #262626; line-height: 1.5; }
+.message small { color: #ffa028; display: block; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; padding: 6px 8px; color: #999; border-top: 1px solid #333; font-size: 12px; }
 @media (max-width: 800px) {
-  .grille { grid-template-columns: 1fr; }
-  #heures { display: none; }
+  .colonnes { grid-template-columns: 1fr; }
+  .bloc iframe { min-height: 440px; }
+  .heure { display: none; }
 }
 </style>
 </head>
 <body>
 
-<div id="haut">
-  <button id="logo" type="button">TRADE</button>
-  <input id="cmd" aria-label="Commande" placeholder="AAPL, MAP, NEWS, HELP" autocomplete="off" spellcheck="false">
-  <button id="go" type="button">GO</button>
-  <span id="heures"></span>
+<input class="onglet" type="radio" name="onglet" id="o-home" checked>
+<input class="onglet" type="radio" name="onglet" id="o-map">
+<input class="onglet" type="radio" name="onglet" id="o-news">
+<input class="onglet" type="radio" name="onglet" id="o-eco">
+<input class="onglet" type="radio" name="onglet" id="o-port">
+<input class="onglet" type="radio" name="onglet" id="o-msg">
+<input class="onglet" type="radio" name="onglet" id="o-help">
+
+<div class="haut">
+  <div class="logo">TRADE</div>
+  <form id="commande" action="https://s.tradingview.com/widgetembed/" method="get" target="graphe">
+    <input type="text" id="saisie" name="symbol" placeholder="AAPL, MAP, NEWS, HELP" aria-label="Commande ou symbole" autocomplete="off" required>
+    <input type="hidden" name="interval" value="D">
+    <input type="hidden" name="theme" value="dark">
+    <input type="hidden" name="locale" value="fr">
+    <button type="submit">GO</button>
+  </form>
+  <div class="heure" id="heure"></div>
 </div>
 
-<div id="onglets">
-  <button type="button" data-vue="home" class="actif">HOME</button>
-  <button type="button" data-vue="graph">GRAPH</button>
-  <button type="button" data-vue="map">MAP</button>
-  <button type="button" data-vue="news">NEWS</button>
-  <button type="button" data-vue="eco">ECO</button>
-  <button type="button" data-vue="port">PORT</button>
-  <button type="button" data-vue="msg">MSG</button>
-  <button type="button" data-vue="help">HELP</button>
-</div>
+<nav>
+  <label for="o-home">HOME</label>
+  <label for="o-map">MAP</label>
+  <label for="o-news">NEWS</label>
+  <label for="o-eco">ECO</label>
+  <label for="o-port">PORT</label>
+  <label for="o-msg">MSG</label>
+  <label for="o-help">HELP</label>
+</nav>
 
 <main>
-  <section class="vue visible" id="vue-home">
+  <section class="page" id="p-home">
     <div class="chiffres">
-      <div>Climat<strong id="climat">Calme</strong></div>
-      <div>S&amp;P 500<strong id="sp">+0.7 %</strong></div>
-      <div>VIX<strong id="vix">14.8</strong></div>
-      <div>Portefeuille fictif<strong id="pf1">10,000 $</strong></div>
+      <div><span>Climat</span><b id="climat">Calme</b></div>
+      <div><span>S&amp;P 500</span><b id="sp">+0.7 %</b></div>
+      <div><span>VIX</span><b id="vix">14.8</b></div>
+      <div><span>Portefeuille fictif</span><b id="valeur">10,000 $</b></div>
     </div>
-    <div class="grille">
+    <div class="colonnes">
       <div class="bloc">
         <h2>MEILLEURES NOTES</h2>
-        <table>
-          <thead><tr><th>Titre</th><th>Société</th><th>Note</th></tr></thead>
-          <tbody id="top"></tbody>
-        </table>
+        <div id="classement">
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=BLBD&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>BLBD</b><span>Blue Bird</span><i>85</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=CRUS&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>CRUS</b><span>Cirrus Logic</span><i>80</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=DFIN&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>DFIN</b><span>Donnelley Financial Solutions</span><i>80</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=BKNG&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>BKNG</b><span>Booking Holdings</span><i>80</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=EAT&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>EAT</b><span>Brinker International</span><i>80</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=CARG&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>CARG</b><span>CarGurus</span><i>79</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=MO&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>MO</b><span>Altria Group</span><i>79</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=CRCT&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>CRCT</b><span>Cricut</span><i>77</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=YELP&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>YELP</b><span>Yelp</span><i>76</i></a>
+          <a class="ligne" target="graphe" href="https://s.tradingview.com/widgetembed/?symbol=CBT&amp;interval=D&amp;theme=dark&amp;locale=fr"><b>CBT</b><span>Cabot Corp</span><i>76</i></a>
+        </div>
+        <p class="pied">Clique sur une société pour voir son graphique.</p>
       </div>
       <div class="bloc">
-        <h2>S&amp;P 500 (ETF SPY)</h2>
-        <div class="widget petit" id="w-home"></div>
-        <div class="secours">Vide ? <a href="https://fr.tradingview.com/chart/?symbol=AMEX%3ASPY" target="_blank" rel="noopener">Ouvrir sur TradingView</a></div>
+        <h2>GRAPHIQUE</h2>
+        <iframe name="graphe" title="Graphique TradingView" src="https://s.tradingview.com/widgetembed/?symbol=AMEX%3ASPY&amp;interval=D&amp;theme=dark&amp;locale=fr" allowfullscreen></iframe>
+        <p class="pied">Vide ? <a href="https://www.tradingview.com/chart/" target="_blank" rel="noopener">Ouvrir TradingView</a></p>
       </div>
     </div>
   </section>
 
-  <section class="vue" id="vue-graph">
-    <div class="bloc">
-      <h2>GRAPHIQUE : <span id="titre-graph">SPY</span></h2>
-      <div class="widget" id="w-graph"></div>
-      <div class="secours">Vide ? <a id="lien-graph" href="https://fr.tradingview.com/chart/" target="_blank" rel="noopener">Ouvrir sur TradingView</a></div>
-    </div>
-  </section>
-
-  <section class="vue" id="vue-map">
-    <div class="bloc">
+  <section class="page" id="p-map">
+    <div class="bloc" style="flex:1">
       <h2>CARTE DU S&amp;P 500</h2>
-      <div class="widget" id="w-map"></div>
-      <div class="secours">Vide ? <a href="https://fr.tradingview.com/heatmap/stock/" target="_blank" rel="noopener">Ouvrir sur TradingView</a></div>
+      <iframe loading="lazy" title="Carte du S&amp;P 500" src="https://s.tradingview.com/embed-widget/stock-heatmap/?locale=fr#%7B%22dataSource%22%3A%22SPX500%22%2C%22grouping%22%3A%22sector%22%2C%22blockSize%22%3A%22market_cap_basic%22%2C%22blockColor%22%3A%22change%22%2C%22colorTheme%22%3A%22dark%22%2C%22hasTopBar%22%3Afalse%2C%22isZoomEnabled%22%3Atrue%2C%22hasSymbolTooltip%22%3Atrue%2C%22width%22%3A%22100%25%22%2C%22height%22%3A%22100%25%22%7D"></iframe>
+      <p class="pied">Vide ? <a href="https://www.tradingview.com/heatmap/stock/" target="_blank" rel="noopener">Ouvrir la carte sur TradingView</a></p>
     </div>
   </section>
 
-  <section class="vue" id="vue-news">
-    <div class="bloc">
+  <section class="page" id="p-news">
+    <div class="bloc" style="flex:1">
       <h2>ACTUALITÉS</h2>
-      <div class="widget" id="w-news"></div>
-      <div class="secours">Vide ? <a href="https://fr.tradingview.com/news/" target="_blank" rel="noopener">Ouvrir sur TradingView</a></div>
+      <iframe loading="lazy" title="Actualités" src="https://s.tradingview.com/embed-widget/timeline/?locale=fr#%7B%22feedMode%22%3A%22all_symbols%22%2C%22colorTheme%22%3A%22dark%22%2C%22isTransparent%22%3Afalse%2C%22displayMode%22%3A%22regular%22%2C%22width%22%3A%22100%25%22%2C%22height%22%3A%22100%25%22%7D"></iframe>
+      <p class="pied">Vide ? <a href="https://www.tradingview.com/news/" target="_blank" rel="noopener">Ouvrir les actus sur TradingView</a></p>
     </div>
   </section>
 
-  <section class="vue" id="vue-eco">
-    <div class="bloc">
+  <section class="page" id="p-eco">
+    <div class="bloc" style="flex:1">
       <h2>CALENDRIER ÉCONOMIQUE</h2>
-      <div class="widget" id="w-eco"></div>
-      <div class="secours">Vide ? <a href="https://fr.tradingview.com/economic-calendar/" target="_blank" rel="noopener">Ouvrir sur TradingView</a></div>
+      <iframe loading="lazy" title="Calendrier économique" src="https://s.tradingview.com/embed-widget/events/?locale=fr#%7B%22colorTheme%22%3A%22dark%22%2C%22isTransparent%22%3Afalse%2C%22importanceFilter%22%3A%220%2C1%22%2C%22countryFilter%22%3A%22us%2Ceu%2Cfr%2Ccn%22%2C%22width%22%3A%22100%25%22%2C%22height%22%3A%22100%25%22%7D"></iframe>
+      <p class="pied">Vide ? <a href="https://www.tradingview.com/economic-calendar/" target="_blank" rel="noopener">Ouvrir le calendrier sur TradingView</a></p>
     </div>
   </section>
 
-  <section class="vue" id="vue-port">
-    <div class="chiffres">
-      <div>Portefeuille fictif<strong id="pf2">10,000 $</strong></div>
-      <div>S&amp;P 500, même départ<strong id="ref">10,000 $</strong></div>
-    </div>
+  <section class="page" id="p-port">
     <div class="bloc">
-      <h2>LIGNES DU DERNIER RÉÉQUILIBRAGE</h2>
-      <table>
-        <thead><tr><th>Titre</th><th>Société</th><th>Note</th></tr></thead>
-        <tbody id="lignes"></tbody>
-      </table>
+      <h2>PORTEFEUILLE FICTIF</h2>
+      <div class="texte">
+        <p>Dernier relevé : <b id="port-ligne">10,000 $ (S&amp;P 500 : 10,000 $)</b></p>
+        <p>Positions : <span id="port-titres">BLBD, CRUS, DFIN, BKNG, EAT, CARG, MO, CRCT, YELP, CBT</span></p>
+        <p>Aucun argent réel n'est investi. Compare la valeur au S&amp;P 500 sur plusieurs mois avant d'en tirer une conclusion.</p>
+      </div>
     </div>
   </section>
 
-  <section class="vue" id="vue-msg">
+  <section class="page" id="p-msg">
     <div class="bloc">
       <h2>MESSAGES DU BOT</h2>
-      <div class="corps" id="messages"></div>
+      <div id="messages"><div class="message"><small>Relevé du 26/12</small>Climat Calme
+S&amp;P 500 +0.7 %, VIX 14.8
+Rien d'inhabituel.</div></div>
     </div>
   </section>
 
-  <section class="vue" id="vue-help">
+  <section class="page" id="p-help">
     <div class="bloc">
-      <h2>COMMANDES</h2>
-      <table>
-        <tbody>
-          <tr><td>AAPL, BKNG...</td><td>Graphique de l'action</td></tr>
-          <tr><td>HOME</td><td>Page principale</td></tr>
-          <tr><td>MAP</td><td>Carte du S&amp;P 500</td></tr>
-          <tr><td>NEWS</td><td>Actualités</td></tr>
-          <tr><td>ECO</td><td>Calendrier économique</td></tr>
-          <tr><td>PORT</td><td>Portefeuille fictif</td></tr>
-          <tr><td>MSG</td><td>Messages du bot</td></tr>
-          <tr><td>FULL</td><td>Plein écran</td></tr>
-        </tbody>
-      </table>
+      <h2>AIDE</h2>
+      <div class="texte">
+        <p>Tape un symbole (AAPL, NVDA, BKNG) pour afficher son graphique dans HOME.</p>
+        <p>Tape HOME, MAP, NEWS, ECO, PORT, MSG ou HELP pour changer d'onglet, et FULL pour le plein écran.</p>
+        <p>Les notes sont des pistes à étudier, pas des conseils d'achat.</p>
+      </div>
     </div>
   </section>
 </main>
 
-<div id="bas">
+<footer>
   <span id="source">Relevés du 26/12, bot pas encore branché</span>
-  <span id="etat" class="ko">VERSION 5, script arrêté</span>
-</div>
+  <span id="etat">VERSION 6, sans script</span>
+</footer>
 
-<script type="c25fe2ea2a48452e257e8662-text/javascript">
-(function () {
-  "use strict";
-
-  function el(id) { return document.getElementById(id); }
-
-  function erreur(texte) {
-    el("etat").className = "ko";
-    el("etat").textContent = "VERSION 5, ERREUR : " + texte;
-  }
-  window.addEventListener("error", function (e) {
-    // Les erreurs des scripts externes n'ont pas de detail utile.
-    if (e.message && e.message !== "Script error.") {
-      erreur(e.message + " (ligne " + e.lineno + ")");
-    }
-  });
-
-  var classement = [
-    ["BLBD", "Blue Bird Corp", 85],
-    ["CRUS", "Cirrus Logic", 80],
-    ["DFIN", "Donnelley Financial Solutions", 80],
-    ["BKNG", "Booking Holdings", 80],
-    ["EAT", "Brinker International", 80],
-    ["CARG", "CarGurus", 79],
-    ["MO", "Altria Group", 79],
-    ["CRCT", "Cricut", 77],
-    ["YELP", "Yelp", 76],
-    ["CBT", "Cabot Corp", 76]
-  ];
-  var lignes = classement.map(function (x) { return x[0]; });
-  var messages = [];
-  var symbole = "AMEX:SPY";
-  var charges = {};
-
-  /* ---------- Widgets TradingView ---------- */
-
-  function widget(id, nom, config) {
-    var zone = el(id);
-    zone.innerHTML = "";
-    var boite = document.createElement("div");
-    boite.className = "tradingview-widget-container";
-    boite.style.height = "100%";
-    boite.style.width = "100%";
-    var dedans = document.createElement("div");
-    dedans.className = "tradingview-widget-container__widget";
-    dedans.style.height = "100%";
-    dedans.style.width = "100%";
-    boite.appendChild(dedans);
-    zone.appendChild(boite);
-
-    var s = document.createElement("script");
-    s.type = "text/javascript";
-    s.async = true;
-    s.src = "https://s3.tradingview.com/external-embedding/embed-widget-" + nom + ".js";
-    s.text = JSON.stringify(config);
-    s.onerror = function () {
-      zone.textContent = "TradingView est bloqué par ton navigateur, une extension ou ton réseau.";
-      zone.style.padding = "20px";
-    };
-    boite.appendChild(s);
-  }
-
-  function graphique(id, sym) {
-    widget(id, "advanced-chart", {
-      autosize: true, symbol: sym, interval: "D", timezone: "Europe/Paris",
-      theme: "dark", style: "1", locale: "fr", backgroundColor: "#000000",
-      allow_symbol_change: true, support_host: "https://www.tradingview.com"
-    });
-  }
-
-  function charger(vue) {
-    if (vue === "graph") {
-      if (charges.graph === symbole) { return; }
-      charges.graph = symbole;
-      el("titre-graph").textContent = symbole.split(":").pop();
-      el("lien-graph").href = "https://fr.tradingview.com/chart/?symbol=" + encodeURIComponent(symbole);
-      graphique("w-graph", symbole);
-      return;
-    }
-    if (charges[vue]) { return; }
-    charges[vue] = true;
-    if (vue === "home") {
-      graphique("w-home", "AMEX:SPY");
-    } else if (vue === "map") {
-      widget("w-map", "stock-heatmap", {
-        dataSource: "SPX500", grouping: "sector", blockSize: "market_cap_basic",
-        blockColor: "change", locale: "fr", colorTheme: "dark", exchanges: [],
-        hasTopBar: false, isDataSetEnabled: false, isZoomEnabled: true,
-        hasSymbolTooltip: true, isMonoSize: false, width: "100%", height: "100%"
-      });
-    } else if (vue === "news") {
-      widget("w-news", "timeline", {
-        feedMode: "all_symbols", colorTheme: "dark", isTransparent: true,
-        displayMode: "regular", locale: "fr", width: "100%", height: "100%"
-      });
-    } else if (vue === "eco") {
-      widget("w-eco", "events", {
-        colorTheme: "dark", isTransparent: true, locale: "fr",
-        importanceFilter: "0,1", countryFilter: "us,eu,fr,de,gb,cn,jp",
-        width: "100%", height: "100%"
-      });
-    }
-  }
-
-  /* ---------- Navigation ---------- */
-
-  function ouvrir(vue) {
-    var i, vues = document.querySelectorAll(".vue");
-    var boutons = document.querySelectorAll("#onglets button");
-    for (i = 0; i < vues.length; i++) {
-      vues[i].classList.toggle("visible", vues[i].id === "vue-" + vue);
-    }
-    for (i = 0; i < boutons.length; i++) {
-      boutons[i].classList.toggle("actif", boutons[i].getAttribute("data-vue") === vue);
-    }
-    window.scrollTo(0, 0);
-    charger(vue);
-  }
-
-  function action(ticker) {
-    symbole = ticker;
-    ouvrir("graph");
-  }
-
-  function pleinEcran() {
-    if (document.fullscreenElement) {
-      document.exitFullscreen();
-    } else if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen();
-    }
-  }
-
-  function executer() {
-    var c = el("cmd").value.trim().toUpperCase();
-    el("cmd").value = "";
-    if (!c) { return; }
-    if (c === "FULL") { pleinEcran(); return; }
-    if (c === "TOP") { c = "HOME"; }
-    if (el("vue-" + c.toLowerCase())) { ouvrir(c.toLowerCase()); return; }
-    if (/^[A-Z0-9.:!_-]{1,25}$/.test(c)) { action(c); return; }
-    ouvrir("help");
-  }
-
-  /* ---------- Affichage des donnees ---------- */
-
-  function remplir(id, liste) {
-    var corps = el(id);
-    corps.innerHTML = "";
-    liste.forEach(function (x) {
-      var tr = document.createElement("tr");
-      tr.className = "lien";
-      var a = document.createElement("td");
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "tick";
-      b.textContent = x[0];
-      a.appendChild(b);
-      tr.appendChild(a);
-      [x[1], x[2]].forEach(function (v) {
-        var td = document.createElement("td");
-        td.textContent = v;
-        tr.appendChild(td);
-      });
-      tr.addEventListener("click", function () { action(x[0]); });
-      corps.appendChild(tr);
-    });
-  }
-
-  function afficher() {
-    remplir("top", classement);
-    remplir("lignes", lignes.map(function (t) {
-      var trouve = classement.filter(function (x) { return x[0] === t; })[0];
-      return trouve || [t, "", "-"];
-    }));
-    var zone = el("messages");
-    zone.innerHTML = "";
-    if (!messages.length) {
-      zone.textContent = "Aucun message pour l'instant. Ils apparaîtront ici quand notif.py sera branché.";
-    }
-    messages.slice().reverse().forEach(function (x) {
-      var d = document.createElement("div");
-      d.className = "msg";
-      var t = document.createElement("time");
-      t.textContent = new Date(x.t).toLocaleString("fr-FR");
-      d.appendChild(t);
-      d.appendChild(document.createTextNode(x.m));
-      zone.appendChild(d);
-    });
-  }
-
-  function lireMessage(texte) {
-    var m, liste = [];
-    var re = /^\s*\d+\.\s+([A-Z0-9.-]+)\s+(\d+)\/100,\s*(.+)$/gm;
-    while ((m = re.exec(texte)) !== null) {
-      liste.push([m[1], m[3].trim(), Number(m[2])]);
-    }
-    if (liste.length) { classement = liste; }
-    m = /climat\s*:?\s*(Calme|Prudence|Stress)/i.exec(texte);
-    if (m) { el("climat").textContent = m[1]; }
-    m = /S&P 500\s+([+-][\d.,]+\s*%)/.exec(texte);
-    if (m) { el("sp").textContent = m[1]; }
-    m = /VIX\s+([\d.,]*\d)/.exec(texte);
-    if (m) { el("vix").textContent = m[1]; }
-    m = /Portefeuille fictif\s*:\s*([\d.,\s]+\$)\s*\(S&P 500\s*:\s*([\d.,\s]+\$)/.exec(texte);
-    if (m) {
-      el("pf1").textContent = m[1];
-      el("pf2").textContent = m[1];
-      el("ref").textContent = m[2];
-    }
-    m = /Rééquilibré[^:\n]*:\s*(.+)/.exec(texte);
-    if (m) {
-      lignes = m[1].split(",").map(function (x) { return x.trim(); }).filter(Boolean);
-    }
-  }
-
-  function actualiser() {
-    fetch("messages.json?t=" + Date.now()).then(function (r) {
-      if (!r.ok) { throw new Error("absent"); }
-      return r.json();
-    }).then(function (liste) {
-      if (!Array.isArray(liste) || !liste.length) { return; }
-      messages = liste.filter(function (x) { return x && typeof x.m === "string"; });
-      if (!messages.length) { return; }
-      messages.forEach(function (x) { lireMessage(x.m); });
-      el("source").textContent = "Bot branché, dernier message : " +
-        new Date(messages[messages.length - 1].t).toLocaleString("fr-FR");
-      afficher();
-    }).catch(function () {
-      // Fichier absent : on garde les derniers releves affiches.
-    });
-  }
-
-  function heures() {
-    var zones = [["PAR", "Europe/Paris"], ["NYC", "America/New_York"], ["TYO", "Asia/Tokyo"]];
-    el("heures").textContent = zones.map(function (z) {
-      return z[0] + " " + new Date().toLocaleTimeString("fr-FR", {
-        timeZone: z[1], hour: "2-digit", minute: "2-digit"
-      });
-    }).join("  ");
-  }
-
-  /* ---------- Demarrage ---------- */
-
-  el("go").addEventListener("click", executer);
-  el("logo").addEventListener("click", function () { ouvrir("home"); });
-  el("cmd").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.preventDefault(); executer(); }
-  });
-  Array.prototype.forEach.call(document.querySelectorAll("#onglets button"), function (b) {
-    b.addEventListener("click", function () { ouvrir(b.getAttribute("data-vue")); });
-  });
-
-  afficher();
-  heures();
-  setInterval(heures, 10000);
-  el("etat").className = "ok";
-  el("etat").textContent = "VERSION 5, script OK";
-  charger("home");
-  actualiser();
-  setInterval(actualiser, 300000);
-})();
+<script type="a95457510c7018a4faca6130-text/javascript">
+document.getElementById("etat").textContent = "VERSION 6, script OK";
 </script>
-<script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="c25fe2ea2a48452e257e8662-|49" defer></script></body>
+
+<script type="a95457510c7018a4faca6130-text/javascript">
+function afficherHeure() {
+  function h(zone) {
+    return new Date().toLocaleTimeString("fr-FR", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
+  }
+  document.getElementById("heure").textContent =
+    "PAR " + h("Europe/Paris") + "  NYC " + h("America/New_York") + "  TYO " + h("Asia/Tokyo");
+}
+afficherHeure();
+setInterval(afficherHeure, 10000);
+</script>
+
+<script type="a95457510c7018a4faca6130-text/javascript">
+document.getElementById("commande").addEventListener("submit", function (e) {
+  var champ = document.getElementById("saisie");
+  var mot = champ.value.trim().toUpperCase();
+  if (mot === "FULL") {
+    e.preventDefault();
+    champ.value = "";
+    if (document.fullscreenElement) { document.exitFullscreen(); }
+    else { document.documentElement.requestFullscreen(); }
+    return;
+  }
+  var onglet = document.getElementById("o-" + mot.toLowerCase());
+  if (onglet) {
+    e.preventDefault();
+    onglet.checked = true;
+    champ.value = "";
+    return;
+  }
+  champ.value = mot;
+  document.getElementById("o-home").checked = true;
+});
+</script>
+
+<script type="a95457510c7018a4faca6130-text/javascript">
+function ecrire(id, texte) {
+  if (texte) { document.getElementById(id).textContent = texte; }
+}
+
+function extraire(texte, motif) {
+  var r = texte.match(motif);
+  return r ? r[1].trim() : "";
+}
+
+function creer(balise, texte) {
+  var el = document.createElement(balise);
+  el.textContent = texte;
+  return el;
+}
+
+function lireScan(texte) {
+  var lignes = [];
+  texte.split(String.fromCharCode(10)).forEach(function (l) {
+    var r = l.match(/^ *[0-9]+[.] +([A-Z0-9.-]+) +([0-9]+)[/]100, *(.+)$/);
+    if (r) { lignes.push(r); }
+  });
+  if (lignes.length === 0) { return; }
+  var zone = document.getElementById("classement");
+  zone.textContent = "";
+  lignes.forEach(function (r) {
+    var a = document.createElement("a");
+    a.className = "ligne";
+    a.target = "graphe";
+    a.href = "https://s.tradingview.com/widgetembed/?" + new URLSearchParams({
+      symbol: r[1], interval: "D", theme: "dark", locale: "fr"
+    }).toString();
+    a.appendChild(creer("b", r[1]));
+    a.appendChild(creer("span", r[3]));
+    a.appendChild(creer("i", r[2]));
+    zone.appendChild(a);
+  });
+}
+
+function lireMessages(liste) {
+  if (!Array.isArray(liste)) { return; }
+  if (liste.length === 0) { return; }
+  var zone = document.getElementById("messages");
+  zone.textContent = "";
+  liste.forEach(function (m) {
+    var texte = String(m.m || "");
+    lireScan(texte);
+    ecrire("climat", extraire(texte, /climat +([A-Za-zÀ-ÿ]+)/));
+    ecrire("sp", extraire(texte, /S.P 500 +([+-][0-9.,]+ *%)/));
+    ecrire("vix", extraire(texte, /VIX +([0-9.,]*[0-9])/));
+    ecrire("valeur", extraire(texte, /Portefeuille fictif *: *([0-9.,]+ *[$])/));
+    ecrire("port-ligne", extraire(texte, /Portefeuille fictif *: *(.+)/));
+    ecrire("port-titres", extraire(texte, /Rééquilibré ce mois-ci *: *(.+)/));
+    var bloc = document.createElement("div");
+    bloc.className = "message";
+    bloc.appendChild(creer("small", new Date(m.t).toLocaleString("fr-FR")));
+    bloc.appendChild(document.createTextNode(texte));
+    zone.insertBefore(bloc, zone.firstChild);
+  });
+  var dernier = liste[liste.length - 1];
+  ecrire("source", "Bot branché, dernier message : " + new Date(dernier.t).toLocaleString("fr-FR"));
+}
+
+function charger() {
+  fetch("messages.json?t=" + Date.now())
+    .then(function (r) {
+      if (!r.ok) { throw new Error("messages.json absent"); }
+      return r.json();
+    })
+    .then(lireMessages)
+    .catch(function (e) { console.log("Bot :", e.message); });
+}
+charger();
+setInterval(charger, 300000);
+</script>
+
+<script src="/cdn-cgi/scripts/7d0fa10a/cloudflare-static/rocket-loader.min.js" data-cf-settings="a95457510c7018a4faca6130-|49" defer></script></body>
 </html>
