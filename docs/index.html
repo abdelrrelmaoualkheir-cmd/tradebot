@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101418"><title>Bot bourse</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101418;color:#e8ecef;font:16px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:20px 16px 96px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:28px 0 8px}
+.gris{color:#98a4ae;font-size:14px}.gros{font-size:34px;font-weight:650}
+.ligne{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid #252d34}
+.ligne span:last-child{text-align:right;white-space:nowrap}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+details[open]{background:#182027;margin:0 -12px;padding:0 12px 12px;border-radius:8px}
+.plus{color:#65c99a}.moins{color:#ee8479}.avis{color:#e9bd66}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#182027;border-top:1px solid #2b353d}
+nav button{flex:1;padding:16px 2px;background:none;border:0;color:#98a4ae;font:inherit;font-size:14px;cursor:pointer}
+nav button[aria-current=true]{color:#fff;font-weight:650}
+button:focus-visible,summary:focus-visible{outline:2px solid #7db7e8;outline-offset:-2px}
+svg{width:100%;height:150px;margin-top:12px}
+</style></head><body><main id="vue">Chargement…</main>
+<nav id="nav"></nav>
+<script>
+const vue=document.getElementById('vue'),nav=document.getElementById('nav');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const nb=(x,d=0)=>x==null?'n.d.':x.toLocaleString('fr-FR',{maximumFractionDigits:d});
+const pc=x=>x==null?'n.d.':(x>0?'+':'')+nb(x*100,1)+' %';
+const col=x=>`<span class="${x>=0?'plus':'moins'}">${pc(x)}</span>`;
+const li=(a,b)=>`<div class="ligne"><span>${a}</span><span>${b}</span></div>`;
+const liste=a=>a.length?a.map(x=>li(esc(x.texte),esc(x.date))).join(''):'<p class="gris">Rien à signaler.</p>';
+let D;
+function courbe(h){
+  if(h.length<2)return '<p class="gris">La courbe apparaîtra après quelques séances.</p>';
+  const t=h.flatMap(x=>[x[1],x[2]]),a=Math.min(...t),b=Math.max(...t);
+  const l=i=>h.map((x,k)=>`${k/(h.length-1)*300},${95-(x[i]-a)/((b-a)||1)*90}`).join(' ');
+  const s='fill="none" stroke-width="2" vector-effect="non-scaling-stroke"';
+  return `<svg viewBox="0 0 300 100" preserveAspectRatio="none" role="img" aria-label="Portefeuille comparé au S&P 500">
+  <polyline points="${l(2)}" stroke="#71808c" ${s}/><polyline points="${l(1)}" stroke="#65c99a" ${s}/></svg>
+  <p class="gris">Vert : portefeuille fictif. Gris : S&P 500.</p>`;
+}
+const pages={
+  "Aujourd'hui":()=>{const m=D.marche;return `<h1>${esc(m.climat||'Pas encore de données')}</h1>
+   <p class="gris">Séance du ${esc(m.date)}</p>${li('S&P 500',col(m.variation))}${li('VIX',nb(m.vix,1))}
+   ${li('Volatilité annualisée',pc(m.volatilite))}<h2>Meilleures notes</h2>
+   ${D.classement.slice(0,3).map(x=>li(esc(x.ticker)+' · '+esc(x.nom),nb(x.note))).join('')}
+   <h2>Dernières alertes</h2>${liste(D.alertes.slice(0,4))}`},
+  'Classement':()=>`<h1>Classement</h1><p class="gris">Touche une société pour voir le détail.</p>`+
+   D.classement.map(x=>`<details><summary class="ligne"><span><b>${esc(x.ticker)}</b> ${esc(x.nom)}</span><span>${nb(x.note)}</span></summary>
+   ${x.drapeaux.map(f=>`<p class="avis">${esc(f)}</p>`).join('')}
+   ${li('Prix',nb(x.prix,2)+' $')}${li('Capitalisation',nb(x.capi/1e9,1)+' Md$')}
+   ${li('Piotroski',x.piotroski+' / 9')}${li('Altman',nb(x.altman,1))}${li('Beneish',nb(x.beneish,2))}
+   ${li('Rendement EBIT / VE',pc(x.rdt_ebit))}${li('Rendement du cash-flow libre',pc(x.rdt_fcf))}${li('Momentum',col(x.momentum))}
+   ${Object.entries(x.themes).map(([k,v])=>li('Note '+esc(k),nb(v))).join('')}</details>`).join(''),
+  'Portefeuille':()=>{const p=D.portefeuille;if(!p)return '<h1>Portefeuille</h1><p>Lance le mode hebdo pour le créer.</p>';
+   const r=p.risque||{};return `<h1>Portefeuille fictif</h1><div class="gros">${nb(p.valeur)} $</div>
+   ${li('Depuis le départ',col(p.valeur/D.capital-1))}${li('S&P 500',col(p.reference/D.capital-1))}${courbe(p.historique)}
+   <h2>Lignes</h2>${Object.entries(p.lignes).map(([t,x])=>li(esc(t),col(x.prix/x.achat-1))).join('')}
+   <h2>Risque</h2>${li('Mauvaise journée (1 sur 20)',pc(r.var95))}${li('Moyenne de ces journées',pc(r.cvar95))}
+   ${li('Simulation à un an, cas bas',pc(r.mc_bas))}${li('Simulation à un an, cas haut',pc(r.mc_haut))}
+   <p class="gris">Simulation avec un rendement moyen nul : elle montre le risque, pas une prévision.</p>
+   <h2>Poids à risque équilibré</h2>${Object.entries(r.poids_risque||{}).map(([t,x])=>li(esc(t),nb(x*100,1)+' %')).join('')}`},
+  'Alertes':()=>`<h1>Alertes</h1>${liste(D.alertes)}`
+};
+function ouvrir(n){vue.innerHTML=pages[n]();scrollTo(0,0);
+  [...nav.children].forEach(b=>b.setAttribute('aria-current',b.textContent===n))}
+fetch('dashboard.json?'+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(d=>{
+  D=d;for(const n in pages){const b=document.createElement('button');b.textContent=n;b.onclick=()=>ouvrir(n);nav.append(b)}
+  ouvrir("Aujourd'hui")}).catch(()=>{vue.textContent='Données introuvables. Lance le mode hebdo dans GitHub Actions.'});
+</script></body></html>
