@@ -1,6 +1,6 @@
 Calme
-S&P 500  +0.7 %
-VIX  14.8
+S&P 500  -0.2 %
+VIX  15.4
 BLBD  85
 CRUS  80
 DFIN  80
