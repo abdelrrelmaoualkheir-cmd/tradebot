@@ -1,6 +1,6 @@
 Prudence
-S&P 500  -0.8 %
-VIX  16.8
+S&P 500  -0.9 %
+VIX  17.7
 BLBD  85
 CRUS  80
 DFIN  80
